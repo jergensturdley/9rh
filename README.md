@@ -39,6 +39,8 @@ Then open the dashboard and connect at least one provider/API key:
 http://127.0.0.1:20128/dashboard
 ```
 
+Then, back in the 9rh checkout:
+
 ```sh
 node dist/index.js --doctor
 node dist/index.js "summarize this repository"
@@ -120,6 +122,8 @@ Slash commands that depend on 9router's native `/api/*` endpoints (`/providers`,
 
 ## Common slash commands
 
+Type `/` in the REPL to open the fuzzy command palette (↑↓ focus, Enter runs, Tab completes). The full list lives under `/help`; the ones you'll reach for first:
+
 | Command | Mode | Description |
 |---------|------|-------------|
 | `/models [filter]` | both | List available models |
@@ -128,7 +132,7 @@ Slash commands that depend on 9router's native `/api/*` endpoints (`/providers`,
 | `/usage` | both | Token usage per turn (with a per-role breakdown for team runs) |
 | `/team <task>` | both | Run a task through the multi-role team pipeline |
 | `/rewind` | both | Restore the workdir to before a chosen turn (files only) |
-| `/replay [speed]` | both | Re-render a recorded run through the TUI at x-speed |
+| `/replay [speed]` | both | Re-render a recorded run through the TUI at adjustable speed |
 | `/quiet [on\|off]` | both | Hide live thinking narration (receipts and summary unaffected) |
 | `/last [n]` | both | Reprint the full output of a recent tool result |
 | `/status` | both | Show backend, health, active model, working directory |
