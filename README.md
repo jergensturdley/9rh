@@ -164,4 +164,4 @@ npm test
 
 ## License
 
-No license has been declared for this repository.
+[MIT](LICENSE)
