@@ -5,16 +5,16 @@
 ## Highlights
 
 - **Local repo agent**: run coding tasks against a selected working directory.
-- **Receipts every turn**: each turn ends with a harness-computed digest of files changed with net +/- line counts, commands run with pass/fail, steps, duration, tokens. Sourced from tool results the harness observed, never from the model's self-report.
-- **Session ledger**: a persistent cross-turn record behind the dashboard panels and the `/brief` and `/usage` commands (token counts only; no dollar estimates).
-- **Team pipeline**: route a task through a multi-role pipeline (architect → implementer → security audit → test strategist → reviewer) with live TEAM lanes in the dashboard and per-role token counts. Explicit entry points only: `/team <task>`, `--orchestrate`, or a visible "run as a team?" prompt on structured-looking tasks.
-- **`/rewind` and `/replay`**: turn-level workdir undo (restore files to before any turn) and a flight recorder that re-renders any recorded run through the live TUI.
-- **Clarifying questions**: the agent can pause and ask via an arrow-key picker (`ask_user`); in non-interactive runs the default is auto-picked and surfaced as an assumption in the receipts.
-- **Pluggable backends**: use 9router for combo chains, or talk straight to OpenAI / OpenRouter / Ollama / LM Studio. Auto-detected from your environment, overridable per-invocation.
-- **Interactive REPL**: a fuzzy command palette, arrow-key pickers, and slash commands for models, providers, router status, sandbox status, working directory, setup, and diagnostics.
+- **Receipts every turn**: each turn closes with a harness-computed digest of files changed (net +/− counts), commands with pass/fail, duration, and tokens. Built from observed tool results, never the model's self-report.
+- **Session ledger**: a cross-turn record behind the dashboard panels, `/brief`, and `/usage` (token counts only; no dollar estimates).
+- **Team pipeline**: run a task as architect → implementer → security audit → test strategist → reviewer, with live TEAM lanes and per-role token counts. Entry is always explicit: `/team <task>`, `--orchestrate`, or a visible "run as a team?" prompt.
+- **`/rewind` and `/replay`**: turn-level workdir undo, and a flight recorder that replays any recorded run through the live TUI.
+- **Clarifying questions**: `ask_user` pauses the run with an arrow-key picker; non-interactive runs auto-pick the default and surface it as an assumption in the receipts.
+- **Pluggable backends**: 9router for combo chains and a dashboard, or direct to OpenAI / OpenRouter / Ollama / LM Studio. Auto-detected, overridable per-invocation.
+- **Interactive REPL**: fuzzy command palette, arrow-key pickers, and slash commands for models, router, sandbox, and diagnostics. The model picker shows one column per provider, and the catalog is polled in the background so new or dropped models surface as a one-line notice.
 - **Desktop app**: `desktop/` holds an Electron workbench that runs sessions side by side with the same receipts, rewind, replay, and team lanes, plus a console for the local 9router (providers, combos, keys, models, usage, updates, embedded dashboard). See [Desktop app](#desktop-app).
-- **Run reports**: every agent turn writes a self-contained HTML summary of changes made, reasoning, tools used, and tokens used. Linked in the chat, openable via `/report`.
-- **Sandbox-aware tools**: file operations are path-checked, symlinks are blocked for file reads/writes, and shell commands use macOS `sandbox-exec` when available with visible `/sandbox` status.
+- **Run reports**: each turn writes a self-contained HTML report (changes, reasoning, tools, tokens); open it with `/report`.
+- **Sandbox-aware tools**: path-checked file operations, symlink blocking, and macOS `sandbox-exec` command isolation with visible `/sandbox` status.
 - **Spec, replay, and repair systems**: optional spec-driven task framing, live run visualization, replay logs, checkpoints, error taxonomy, and repair hooks.
 - **Programmatic API**: import the agent, its tools, and the visualization, spec, replay, and sandbox modules from the package.
 
