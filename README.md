@@ -85,7 +85,7 @@ npm run dev
 | Replays | Plays a recorded run from `~/.9rh/runs` into a read-only transcript at 1x to 10x |
 | Settings | CLI defaults in `~/.9rh/config.json`, app preferences in `~/.9rh/desktop.json`, a backend detection check |
 
-Needs Node 22.12 or newer. If `node_modules/electron/dist` is missing after `npm install` (npm 11), run `node node_modules/electron/install.js` inside `desktop/`. `npm test`, `npm run typecheck`, and `npm run package` (an unsigned, unpacked build under `desktop/release/`) also run inside `desktop/`. Details: [desktop/README.md](desktop/README.md) and the [Desktop app](docs/full-documentation.md#desktop-app) section of the full documentation.
+Needs Node 22.12 or newer. If `node_modules/electron/dist` is missing after `npm install` (npm 11), run `node node_modules/electron/install.js` inside `desktop/`. `npm test`, `npm run typecheck`, and `npm run package` (an unpacked build under `desktop/release/`) also run inside `desktop/`. Details: [desktop/README.md](desktop/README.md) and the [Desktop app](docs/full-documentation.md#desktop-app) section of the full documentation.
 
 ## Requirements
 
@@ -160,4 +160,4 @@ npm test
 
 ## License
 
-See the repository license.
+No license has been declared for this repository.
