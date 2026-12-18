@@ -313,15 +313,18 @@ export interface IndexStatus {
   oldestEntryAgeMs: number;
 }
 
-// ─── Singleton per process ─────────────────────────────────────────
+// ─── One indexer per working directory ─────────────────────────────
 
-let globalIndexer: RepoIndexer | null = null;
+const globalIndexers = new Map<string, RepoIndexer>();
 
 function getIndexer(workDir: string): RepoIndexer {
-  if (!globalIndexer) {
-    globalIndexer = new RepoIndexer(workDir);
+  const key = resolve(workDir);
+  let indexer = globalIndexers.get(key);
+  if (!indexer) {
+    indexer = new RepoIndexer(key);
+    globalIndexers.set(key, indexer);
   }
-  return globalIndexer;
+  return indexer;
 }
 
 export async function ensureRepoIndex(workDir: string): Promise<RefreshResult> {

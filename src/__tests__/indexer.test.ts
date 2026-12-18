@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from "@jest/globals";
 import { mkdtempSync, writeFileSync, mkdirSync, chmodSync, rmSync, readFileSync, existsSync, symlinkSync, realpathSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
-import { RepoIndexer, findRepos } from "../indexer.js";
+import { RepoIndexer, ensureRepoIndex, findRepos, getRepoIndexStatus } from "../indexer.js";
 import { utimesSync } from "fs";
 
 // ────────────────────────────────────────────────────────────────────
@@ -285,7 +285,7 @@ describe("indexer: async single-walk rewrite (Task 4)", () => {
   let work: string;
 
   beforeEach(() => {
-    work = mkdtempSync(join(tmpdir(), "9rh-idx-async-"));
+    work = realpathSync(mkdtempSync(join(tmpdir(), "9rh-idx-async-")));
   });
 
   afterEach(() => {
@@ -387,5 +387,31 @@ describe("indexer: async single-walk rewrite (Task 4)", () => {
     const before = idx.listRepos();
     await idx.refresh();
     expect(idx.listRepos()).toEqual(before);
+  });
+});
+
+describe("global repository index operations", () => {
+  it("keeps independent state for each working directory", async () => {
+    const first = realpathSync(mkdtempSync(join(tmpdir(), "9rh-global-first-")));
+    const second = realpathSync(mkdtempSync(join(tmpdir(), "9rh-global-second-")));
+    try {
+      mkdirSync(join(first, "project"));
+      mkdirSync(join(second, "project"));
+      writeFileSync(join(first, "project", "package.json"), '{"name":"first"}');
+      writeFileSync(join(second, "project", "package.json"), '{"name":"second"}');
+
+      await ensureRepoIndex(first);
+      await ensureRepoIndex(second);
+
+      const firstStatus = await getRepoIndexStatus(first);
+      const secondStatus = await getRepoIndexStatus(second);
+      expect(firstStatus.totalRepos).toBe(1);
+      expect(secondStatus.totalRepos).toBe(1);
+      expect(firstStatus.totalSizeBytes).toBe(16);
+      expect(secondStatus.totalSizeBytes).toBe(17);
+    } finally {
+      rmSync(first, { recursive: true, force: true });
+      rmSync(second, { recursive: true, force: true });
+    }
   });
 });

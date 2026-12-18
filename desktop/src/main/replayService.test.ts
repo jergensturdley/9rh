@@ -1,4 +1,7 @@
 import { join } from "path";
+import { mkdtemp, mkdir, rm, symlink, writeFile } from "fs/promises";
+import { realpath } from "fs/promises";
+import { tmpdir } from "os";
 import { describe, expect, it, vi } from "vitest";
 import type { AgentEvent, ReplayEvent, ReplayRenderOptions } from "9rh";
 import type { ReplayEventEnvelope, ReplayStatus } from "@shared/ipc";
@@ -37,6 +40,7 @@ function setup(over: Partial<ReplayServiceDeps> = {}) {
     listRunLogs,
     readEventLog,
     renderEventLog,
+    realpath: async (path: string) => path,
     ...over,
   });
   return { service, emitted, statuses, listRunLogs, readEventLog, renderEventLog };
@@ -60,6 +64,24 @@ describe("ReplayService", () => {
     await expect(service.start({ path: join(LOG_DIR, "run-x.meta.json") })).rejects.toThrow(/\.jsonl/);
     await expect(service.start({ path: `${LOG_DIR}-sibling/run-x.jsonl` })).rejects.toThrow(/under/);
     expect(readEventLog).not.toHaveBeenCalled();
+  });
+
+  it("rejects a symlink that resolves outside the log dir", async () => {
+    const root = await mkdtemp(join(tmpdir(), "9rh-replay-symlink-"));
+    try {
+      const logDir = join(root, "runs");
+      const outside = join(root, "outside.jsonl");
+      const link = join(logDir, "run-link.jsonl");
+      await mkdir(logDir, { recursive: true });
+      await writeFile(outside, "{}\n", "utf8");
+      await symlink(outside, link);
+      const { service, readEventLog } = setup({ logDir, realpath });
+
+      await expect(service.start({ path: link })).rejects.toThrow(/under/);
+      expect(readEventLog).not.toHaveBeenCalled();
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
   });
 
   it("returns playing immediately, then posts done with the rendered count", async () => {

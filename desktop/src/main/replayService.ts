@@ -6,6 +6,7 @@
  */
 
 import { randomUUID } from "crypto";
+import { realpath as realpathDefault } from "fs/promises";
 import { resolve, sep } from "path";
 import {
   listRunLogs as listRunLogsDefault,
@@ -22,6 +23,7 @@ export interface ReplayServiceDeps {
   onStatus: (s: ReplayStatus) => void;
   listRunLogs?: (logDir: string) => Promise<RunLogInfo[]>;
   readEventLog?: (path: string) => Promise<ReplayEvent[]>;
+  realpath?: (path: string) => Promise<string>;
   renderEventLog?: (
     events: ReplayEvent[],
     emit: (e: AgentEvent) => void,
@@ -35,6 +37,7 @@ export class ReplayService {
   private readonly onStatus: ReplayServiceDeps["onStatus"];
   private readonly listRunLogs: NonNullable<ReplayServiceDeps["listRunLogs"]>;
   private readonly readEventLog: NonNullable<ReplayServiceDeps["readEventLog"]>;
+  private readonly realpath: NonNullable<ReplayServiceDeps["realpath"]>;
   private readonly renderEventLog: NonNullable<ReplayServiceDeps["renderEventLog"]>;
   private readonly aborted = new Set<string>();
   /** Only one playback at a time; starting another aborts this one. */
@@ -46,6 +49,7 @@ export class ReplayService {
     this.onStatus = deps.onStatus;
     this.listRunLogs = deps.listRunLogs ?? listRunLogsDefault;
     this.readEventLog = deps.readEventLog ?? readEventLogDefault;
+    this.realpath = deps.realpath ?? realpathDefault;
     this.renderEventLog = deps.renderEventLog ?? renderEventLogDefault;
   }
 
@@ -54,10 +58,17 @@ export class ReplayService {
   }
 
   async start(input: ReplayStartInput): Promise<ReplayStatus> {
-    const path = resolve(input.path);
-    if (!path.endsWith(".jsonl") || !path.startsWith(this.logDir + sep)) {
-      throw new Error(`replay path must be a .jsonl file under ${this.logDir}`);
+    const candidate = resolve(input.path);
+    const message = `replay path must be a .jsonl file under ${this.logDir}`;
+    if (!candidate.endsWith(".jsonl") || !candidate.startsWith(this.logDir + sep)) throw new Error(message);
+    let path: string;
+    let realLogDir: string;
+    try {
+      [path, realLogDir] = await Promise.all([this.realpath(candidate), this.realpath(this.logDir)]);
+    } catch {
+      throw new Error(message);
     }
+    if (!path.endsWith(".jsonl") || !path.startsWith(realLogDir + sep)) throw new Error(message);
     if (this.current) this.stop(this.current);
     const replayId = randomUUID();
     this.current = replayId;

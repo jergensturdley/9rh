@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeEach } from "@jest/globals";
-import { symlinkSync, unlinkSync, writeFileSync } from "fs";
+import { describe, it, expect, beforeEach, jest } from "@jest/globals";
+import { symlinkSync, unlinkSync, writeFileSync, mkdtempSync, readFileSync, rmSync } from "fs";
 import { realpathSync } from "fs";
 import { createExecutor, isSandboxAvailable, SandboxExecutor, DirectExecutor, ObservabilityCollector } from "../index.js";
 import type { SandboxProvider, ExecutionResult } from "../index.js";
@@ -32,6 +32,36 @@ describe("SandboxExecutor", () => {
     expect(result.sandboxUsed).toBe(false);
     expect(result.output).toContain("hello");
   });
+
+  it("includes stderr in sandboxed command output", async () => {
+    if (!isSandboxAvailable()) return;
+    const exec = new SandboxExecutor(workDir, { legacySandbox: true });
+    const result = await exec.exec("echo sandbox-out; echo sandbox-err >&2; exit 7");
+    expect(result.output).toContain("sandbox-out");
+    expect(result.output).toContain("--- stderr ---");
+    expect(result.output).toContain("sandbox-err");
+    expect(result.exitCode).toBe(7);
+  });
+
+  it("does not overwrite a pre-existing sandbox profile symlink", async () => {
+    if (!isSandboxAvailable()) return;
+    const now = jest.spyOn(Date, "now").mockReturnValue(0);
+    const dir = mkdtempSync("/tmp/9rh-profile-victim-");
+    const victim = `${dir}/victim.txt`;
+    const profile = "/tmp/9rh-sandbox-0.sb";
+    writeFileSync(victim, "keep", "utf-8");
+    try { unlinkSync(profile); } catch {}
+    symlinkSync(victim, profile);
+    try {
+      const exec = new SandboxExecutor(workDir, { legacySandbox: true });
+      await exec.exec("echo profile-safe");
+      expect(readFileSync(victim, "utf-8")).toBe("keep");
+    } finally {
+      now.mockRestore();
+      try { unlinkSync(profile); } catch {}
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
 
 describe("DirectExecutor", () => {
@@ -62,6 +92,14 @@ describe("DirectExecutor", () => {
     const exec = new DirectExecutor(workDir);
     const result = await exec.exec("exit 42");
     expect(result.exitCode).toBe(42);
+  });
+
+  it("marks a process killed by the timeout as timed out", async () => {
+    const exec = new DirectExecutor(workDir);
+    const result = await exec.exec("sleep 1", { timeoutMs: 50 });
+    expect(result.timedOut).toBe(true);
+    expect(result.killed).toBe(false);
+    expect(result.signal).toBeNull();
   });
 });
 
