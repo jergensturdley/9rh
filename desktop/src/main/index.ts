@@ -20,6 +20,7 @@ import { RouterProcess } from "./routerProcess";
 import { RouterUpdater } from "./routerUpdate";
 import { SessionRegistry } from "./sessionRegistry";
 import { applyLoginPath } from "./loginPath";
+import { isRendererNavigationAllowed } from "./navigation";
 import { resolveAppIconPath, windowChromeOptions } from "./windowChrome";
 
 const SMOKE = process.env.NINERH_SMOKE === "1";
@@ -113,8 +114,10 @@ async function createWindow(): Promise<BrowserWindow> {
   // The main document is the bundled renderer. A dropped file or link must
   // never navigate it: the preload would run again and hand the new page the
   // whole bridge.
-  const devOrigin = process.env.ELECTRON_RENDERER_URL ? originOf(process.env.ELECTRON_RENDERER_URL) : "";
-  pinNavigation(w.webContents, (url) => (devOrigin ? originOf(url) === devOrigin : url.startsWith("file://")));
+  const rendererUrl = new URL("../renderer/index.html", import.meta.url).href;
+  pinNavigation(w.webContents, (url) =>
+    isRendererNavigationAllowed(url, rendererUrl, process.env.ELECTRON_RENDERER_URL),
+  );
 
   // The only guest page is the 9router dashboard; anything else is refused.
   w.webContents.on("will-attach-webview", (event, webPreferences, params) => {
@@ -147,7 +150,7 @@ async function createWindow(): Promise<BrowserWindow> {
   if (process.env.ELECTRON_RENDERER_URL) {
     await w.loadURL(process.env.ELECTRON_RENDERER_URL);
   } else {
-    await w.loadFile(join(fileURLToPath(new URL(".", import.meta.url)), "../renderer/index.html"));
+    await w.loadURL(rendererUrl);
   }
   return w;
 }

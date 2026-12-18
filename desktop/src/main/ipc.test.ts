@@ -8,7 +8,12 @@ import type { IpcDeps } from "./ipc";
 const handleMock = vi.fn();
 vi.mock("electron", () => ({
   ipcMain: { handle: (...args: unknown[]) => handleMock(...args) },
-  BrowserWindow: { getFocusedWindow: () => null, getAllWindows: () => [] },
+  BrowserWindow: {
+    getFocusedWindow: () => null,
+    getAllWindows: () => [],
+    fromWebContents: (sender: unknown) =>
+      typeof sender === "object" && sender !== null && "trusted" in sender ? { webContents: sender } : null,
+  },
   app: { getVersion: () => "0.0.0-test" },
   dialog: { showOpenDialog: async () => ({ canceled: true, filePaths: [] }) },
   shell: { openPath: async () => "", openExternal: async () => undefined },
@@ -179,14 +184,16 @@ describe("buildHandlers", () => {
 });
 
 describe("registerIpc", () => {
-  it("binds every handler to ipcMain.handle and drops the event argument", async () => {
+  it("binds every handler and accepts only an application window's web contents", async () => {
     handleMock.mockClear();
     const handlers = registerIpc(fakeDeps().deps);
     const channels = allInvokeChannels();
     expect(handleMock).toHaveBeenCalledTimes(channels.length);
     expect(handleMock.mock.calls.map((c) => c[0]).sort()).toEqual([...channels].sort());
     const bound = handleMock.mock.calls.find((c) => c[0] === CH.sessions.get)![1] as (...a: unknown[]) => Promise<unknown>;
-    expect(await bound({ sender: "fake event" }, "s1")).toEqual({ ok: true, value: { id: "s1" } });
+    const sender = { trusted: true };
+    expect(await bound({ sender }, "s1")).toEqual({ ok: true, value: { id: "s1" } });
+    expect(await bound({ sender: {} }, "s1")).toEqual({ ok: false, error: "untrusted IPC sender" });
     expect(Object.keys(handlers)).toHaveLength(channels.length);
   });
 });

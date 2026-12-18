@@ -755,8 +755,7 @@ export function renderDashboardLines(state: DashboardState, useColor: boolean, w
   if (inner < 10) return [];
   const lines: string[] = [];
 
-  const model = crop("9rh", inner - 5);
-  const headerText = ` 9rh · ${model} `;
+  const headerText = " 9rh ";
   const dashFill = Math.max(1, w - 2 - headerText.length);
   lines.push(`╭${headerText}${"─".repeat(dashFill)}╮`);
 
@@ -790,7 +789,7 @@ export function renderDashboardLines(state: DashboardState, useColor: boolean, w
     }
   }
 
-  lines.push(`│${" ".repeat(inner + 2)}│`);
+  lines.push(`│ ${"▸ activity".padEnd(inner)} │`);
 
   if (state.activity === "thinking") {
     const countStr = `${state.thinkingCharCount} chars`;
@@ -798,8 +797,9 @@ export function renderDashboardLines(state: DashboardState, useColor: boolean, w
     lines.push(`│ ${actLine.padEnd(inner)} │`);
     if (state.thinkingPreview) {
       const preview = normalizeWhitespace(state.thinkingPreview);
-      const snippet = preview.length > inner - 4 ? `…${preview.slice(-(inner - 5))}` : preview;
-      lines.push(`│ ` + `…${snippet}`.padEnd(inner) + ` │`);
+      const cropped = preview.length > inner - 4;
+      const snippet = cropped ? `…${preview.slice(-(inner - 5))}` : preview;
+      lines.push(`│ ` + snippet.padEnd(inner) + ` │`);
     } else {
       lines.push(`│${" ".repeat(inner + 2)}│`);
     }
@@ -818,7 +818,7 @@ export function renderDashboardLines(state: DashboardState, useColor: boolean, w
     lines.push(`│${" ".repeat(inner + 2)}│`);
   }
 
-  lines.push(`│${" ".repeat(inner + 2)}│`);
+  lines.push(`│ ${"▸ tools".padEnd(inner)} │`);
 
   const history = state.toolHistory.slice(-5);
   for (const entry of history) {
@@ -1325,7 +1325,7 @@ export function createTuiRenderer(opts: TuiOptions): (event: AgentEvent) => void
     if (opts.getQuiet?.() !== true) {
       const snippet = normalizeWhitespace(activeThinking).slice(-200);
       const wrapWidth = Math.max(1, geometry.wrapWidth - 2);
-      const wrapped = wrapStreamChunk(snippet, wrapWidth);
+      const wrapped = wrapStreamChunk(snippet, wrapWidth).replaceAll("\n", "\n    ");
       process.stdout.write("\n  ⚡ ");
       if (opts.useColor) process.stdout.write(chalk.cyan(wrapped));
       else process.stdout.write(wrapped);
@@ -1494,8 +1494,8 @@ export function createTuiRenderer(opts: TuiOptions): (event: AgentEvent) => void
         const target = toolTarget(event.args);
         // Compact 2-line summary instead of full drawBox
         const intent = describeToolIntent(event.name, event.args);
-        const line1 = opts.useColor ? chalk.cyan(`⚙ ${event.name}`) : `⚙ ${event.name}`;
-        const line2 = opts.useColor ? chalk.dim(`  ${intent}`) : `  ${intent}`;
+        const line1 = opts.useColor ? chalk.cyan(`  ⚙ ${event.name}`) : `  ⚙ ${event.name}`;
+        const line2 = opts.useColor ? chalk.dim(`    ${intent}`) : `    ${intent}`;
         process.stdout.write(`\n${line1}\n${line2}\n`);
         // (The thinking snapshot already streamed live via
         // printThinkingSnapshot and the dashboard carries its own
@@ -1539,7 +1539,7 @@ export function createTuiRenderer(opts: TuiOptions): (event: AgentEvent) => void
         } else {
           const lines = event.output.split("\n");
           const preview = lines.slice(0, 6).join("\n");
-          const wrappedPreview = wrapStreamChunk(preview, Math.max(1, geometry.wrapWidth - 4));
+          const wrappedPreview = wrapStreamChunk(preview, Math.max(1, geometry.wrapWidth - 4)).replaceAll("\n", "\n    ");
           const moreHint =
             lines.length > 6
               ? opts.useColor

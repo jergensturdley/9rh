@@ -70,7 +70,7 @@ export class SandboxExecutor implements SandboxProvider {
     const effectiveTimeoutMs = result.effectiveTimeoutMs ?? requestedTimeoutMs;
     const clampedTimeout = effectiveTimeoutMs < requestedTimeoutMs;
     return {
-      output: result.stdout,
+      output: [result.stdout, result.stderr].filter(Boolean).join("\n--- stderr ---\n"),
       error: result.exitCode !== 0 ? `exit ${result.exitCode}` : undefined,
       exitCode: result.exitCode,
       signal: result.signal,
@@ -137,17 +137,19 @@ export class DirectExecutor implements SandboxProvider {
         message?: string;
         code?: number;
         signal?: NodeJS.Signals;
+        killed?: boolean;
       };
       const combined = [e.stdout, e.stderr, e.message].filter(Boolean).join("\n");
       const sig = (e.signal ?? null) as NodeJS.Signals | null;
-      const killed = sig !== null;
+      const timedOut = e.killed === true && sig === "SIGTERM";
+      const killed = sig !== null && !timedOut;
       return {
         output: combined || "(command failed)",
-        error: killed ? `killed by signal ${sig}` : "exit non-zero",
-        exitCode: killed ? null : (e.code ?? -1),
-        signal: sig,
+        error: timedOut ? `timed out after ${effectiveTimeoutMs}ms` : killed ? `killed by signal ${sig}` : "exit non-zero",
+        exitCode: killed ? null : timedOut ? -1 : (e.code ?? -1),
+        signal: timedOut ? null : sig,
         killed,
-        timedOut: false,
+        timedOut,
         durationMs: Date.now() - startMs,
         sandboxUsed: false,
         requestedTimeoutMs,

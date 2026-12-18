@@ -209,7 +209,11 @@ export function buildHandlers(deps: IpcDeps): Record<string, Handler> {
 export function registerIpc(deps: IpcDeps): Record<string, Handler> {
   const handlers = buildHandlers(deps);
   for (const [channel, fn] of Object.entries(handlers)) {
-    ipcMain.handle(channel, (_event, ...args: unknown[]) => fn(...args));
+    ipcMain.handle(channel, (event, ...args: unknown[]) => {
+      const owner = BrowserWindow.fromWebContents(event.sender);
+      if (!owner || owner.webContents !== event.sender) return fail("untrusted IPC sender");
+      return fn(...args);
+    });
   }
   return handlers;
 }

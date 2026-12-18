@@ -591,8 +591,12 @@ function validateToolArgs(name: string, args: Record<string, unknown>): string |
         const r = asString(args.path, "path", { maxLen: 4096 });
         if (!r.ok) errors.push(r.error);
       }
-      if (args.include_globs !== undefined) {
-        const r = asStringArray(args.include_globs, "include_globs", { maxItems: 50 });
+      if (args.glob !== undefined) {
+        const r = asCleanFlag(args.glob, "glob", { maxLen: 1024 });
+        if (!r.ok) errors.push(r.error);
+      }
+      if (args.case_insensitive !== undefined) {
+        const r = asBool(args.case_insensitive, "case_insensitive");
         if (!r.ok) errors.push(r.error);
       }
       if (args.max_results !== undefined) {
@@ -941,7 +945,7 @@ async function toolSearchFiles(
   if (typeof args.glob === "string" && args.glob) {
     grepArgs.push(`--include=${args.glob}`);
   }
-  grepArgs.push(pattern, searchPath);
+  grepArgs.push("-e", pattern, "--", searchPath);
 
   try {
     const { stdout } = await execFileAsync("grep", grepArgs, {

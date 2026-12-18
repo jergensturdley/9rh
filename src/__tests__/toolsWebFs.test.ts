@@ -221,6 +221,34 @@ describe("executeTool read_file / list_files / search_files", () => {
       await rm(dir, { recursive: true, force: true });
     }
   });
+
+  it("search_files treats a leading-dash pattern as text", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "9rh-fs-"));
+    try {
+      await writeFile(join(dir, "code.txt"), "before --9rh-pattern after\n", "utf-8");
+      const result = await executeTool("search_files", { pattern: "--9rh-pattern" }, dir, {
+        executor: new DirectExecutor(dir),
+      });
+      expect(result.output).toContain("before --9rh-pattern after");
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("search_files rejects a non-string glob", async () => {
+    const result = await executeTool("search_files", { pattern: "needle", glob: 42 }, process.cwd(), opts());
+    expect(result.error).toBe("Invalid tool arguments: glob must be a string (got number)");
+  });
+
+  it("search_files rejects a non-boolean case_insensitive option", async () => {
+    const result = await executeTool(
+      "search_files",
+      { pattern: "needle", case_insensitive: "yes" },
+      process.cwd(),
+      opts(),
+    );
+    expect(result.error).toBe("Invalid tool arguments: case_insensitive must be a boolean (got string)");
+  });
 });
 
 describe("executeTool load_skill", () => {

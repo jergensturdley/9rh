@@ -1,4 +1,5 @@
 import { spawn, execFileSync } from "child_process";
+import { randomUUID } from "crypto";
 import { unlinkSync, writeFileSync } from "fs";
 import { readlink, writeFile, lstat, realpath } from "fs/promises";
 import { resolve, normalize, dirname } from "path";
@@ -84,9 +85,9 @@ function warnFallbackOnce(warn: boolean, message: string): void {
 // constructs, notably `(allow file-read* (subpath ...))`, so we must
 // actually run it rather than trust the profile is well-formed.
 function probeProfile(profile: string): boolean {
-  const probePath = `/tmp/9rh-sb-probe-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.sb`;
+  const probePath = `/tmp/9rh-sb-probe-${process.pid}-${randomUUID()}.sb`;
   try {
-    writeFileSync(probePath, profile, "utf-8");
+    writeFileSync(probePath, profile, { encoding: "utf-8", flag: "wx" });
     execFileSync("/usr/bin/sandbox-exec", ["-f", probePath, "/usr/bin/true"], {
       timeout: 5000,
       stdio: "ignore",
@@ -303,9 +304,9 @@ export class Sandbox {
       };
     }
 
-    const profilePath = `/tmp/9rh-sandbox-${Date.now()}.sb`;
+    const profilePath = `/tmp/9rh-sandbox-${process.pid}-${randomUUID()}.sb`;
     try {
-      await writeFile(profilePath, this.profile, "utf-8");
+      await writeFile(profilePath, this.profile, { encoding: "utf-8", flag: "wx" });
     } catch {
       return {
         stdout: "",

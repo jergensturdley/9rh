@@ -1216,3 +1216,91 @@ describe("menuWindow", () => {
     }
   });
 });
+
+describe("REPL visual polish", () => {
+  function dashboardState(): DashboardState {
+    return {
+      startedAt: new Date(),
+      iterCurrent: 1,
+      iterMax: 4,
+      activity: "thinking",
+      thinkingCharCount: 120,
+      thinkingPreview: "Reviewing the implementation and checking edge cases in the renderer",
+      currentTool: null,
+      currentToolTarget: null,
+      toolHistory: [],
+    };
+  }
+
+  it("shows the product name once in the dashboard heading", () => {
+    const lines = renderDashboardLines(dashboardState(), false, 44, createRunVisualization());
+    expect(lines[0]).toContain("╭ 9rh ");
+    expect(lines[0]).not.toContain("9rh · 9rh");
+  });
+
+  it("uses one ellipsis for a cropped thinking preview", () => {
+    const lines = renderDashboardLines(dashboardState(), false, 44, createRunVisualization());
+    expect(lines.some((line) => line.includes("…"))).toBe(true);
+    expect(lines.some((line) => line.includes("……"))).toBe(false);
+  });
+
+  it("labels the activity and tool sections", () => {
+    const lines = renderDashboardLines(dashboardState(), false, 44, createRunVisualization());
+    expect(lines.some((line) => line.includes("▸ activity"))).toBe(true);
+    expect(lines.some((line) => line.includes("▸ tools"))).toBe(true);
+  });
+
+  describe("transcript indentation", () => {
+    let writes: string[];
+    let originalWrite: typeof process.stdout.write;
+    let originalIsTTY: boolean | undefined;
+    let originalColumns: number | undefined;
+    let renderer: (event: AgentEvent) => void;
+
+    beforeEach(() => {
+      writes = [];
+      originalWrite = process.stdout.write;
+      originalIsTTY = process.stdout.isTTY;
+      originalColumns = process.stdout.columns;
+      process.stdout.write = ((chunk: unknown) => {
+        writes.push(String(chunk));
+        return true;
+      }) as typeof process.stdout.write;
+      Object.defineProperty(process.stdout, "isTTY", { value: false, configurable: true });
+      Object.defineProperty(process.stdout, "columns", { value: 40, configurable: true });
+      renderer = createTuiRenderer({
+        getModel: () => "m",
+        getWorkDir: () => "/tmp",
+        useColor: false,
+      });
+    });
+
+    afterEach(() => {
+      (renderer as unknown as { dispose?: () => void }).dispose?.();
+      process.stdout.write = originalWrite;
+      Object.defineProperty(process.stdout, "isTTY", { value: originalIsTTY, configurable: true });
+      Object.defineProperty(process.stdout, "columns", { value: originalColumns, configurable: true });
+    });
+
+    it("aligns tool-call headings and intent details", () => {
+      renderer({ type: "tool_call", name: "read_file", args: { path: "src/tui.ts" } });
+      expect(writes.join("")).toContain("\n  ⚙ read_file\n    ");
+    });
+
+    it("indents wrapped thinking continuation lines", () => {
+      renderer({ type: "thinking", text: "alpha beta gamma delta epsilon zeta eta theta iota" });
+      const lines = writes.join("").split("\n");
+      const first = lines.findIndex((line) => line.startsWith("  ⚡ "));
+      expect(first).toBeGreaterThanOrEqual(0);
+      expect(lines[first + 1].startsWith("    ")).toBe(true);
+    });
+
+    it("indents wrapped tool-result continuation lines", () => {
+      renderer({ type: "tool_result", name: "run_bash", output: "alpha beta gamma delta epsilon zeta eta theta iota" });
+      const lines = writes.join("").split("\n");
+      const first = lines.findIndex((line) => line.startsWith("  ✓  "));
+      expect(first).toBeGreaterThanOrEqual(0);
+      expect(lines[first + 1].startsWith("    ")).toBe(true);
+    });
+  });
+});
