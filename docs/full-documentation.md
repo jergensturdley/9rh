@@ -18,19 +18,7 @@ The backend is auto-detected at startup and can be overridden per-invocation. Se
 
 ## Install
 
-### Global CLI install
-
-```sh
-npm install -g 9rh
-```
-
-Then verify your setup:
-
-```sh
-9rh --doctor
-```
-
-### Local development install
+9rh is not published to npm — install from source:
 
 ```sh
 git clone https://github.com/jergensturdley/9rh.git
@@ -39,13 +27,20 @@ npm install
 npm run build
 ```
 
-The build script also marks `dist/index.js` executable so the `9rh` CLI symlink works correctly on all shells (fish, zsh, bash).
+To get the `9rh` command on your PATH, link the checkout:
 
-Run the CLI from the repo with:
+```sh
+npm link
+9rh --doctor
+```
+
+The build script marks `dist/index.js` executable so the linked `9rh` command works correctly on all shells (fish, zsh, bash). Without the link, run the CLI from the repo with:
 
 ```sh
 node dist/index.js --doctor
 ```
+
+The `9rh …` examples throughout this document assume the linked command; substitute `node dist/index.js …` if you skipped `npm link`.
 
 ## 9router setup
 
@@ -226,6 +221,10 @@ The preset only fills in values that weren't supplied explicitly; `--direct-url`
 | `/allow-skill-install [on\|off]` | both | Toggle the `install_skill` policy for this session |
 
 Typing `/` opens a fuzzy command palette: type to filter, ↑/↓ to focus, Enter runs the focused command, Tab completes it (with argument hints shown per command), Esc cancels. `/models`, `/switch`, `/team`-suggestion, `/rewind`, and `/replay` use a shared arrow-key picker (↑/↓, PgUp/PgDn, mouse wheel, Enter selects, Esc cancels).
+
+When more than one provider serves models and the terminal is at least 64 columns wide, the `/models` and `/switch` pickers show **one column per provider** (grouped by `owned_by`, falling back to the id prefix): ←/→ or Tab switches provider, ↑/↓ moves within one, and the provider prefix is dropped from ids inside its own column. Narrow terminals and single-provider catalogs keep the flat list.
+
+The REPL also **polls the model catalog in the background** (every 30 seconds; `NINE_RH_MODEL_POLL_MS` overrides the interval, `0` disables). When models appear or disappear (a provider connected or dropped on the router side), a one-line notice prints between turns: `⟳ model catalog changed: +2 (kr/x, kr/y) (/models to browse)`. Polling stays quiet while a task or picker owns the terminal, and a failed or empty fetch is skipped rather than reported as a mass removal. `/models` and `/refresh` remain the manual paths.
 
 9router configuration reads for `/models`, `/providers`, `/combos`, `/keys`, `/router`, and the model picker are cached briefly within the current REPL session. Run `/refresh` after changing providers, API keys, combos, or model settings in the 9router dashboard.
 
