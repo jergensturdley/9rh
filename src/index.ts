@@ -147,6 +147,41 @@ function hasOption(...names: string[]): boolean {
   return hasOptionRaw(rawArgs, names);
 }
 
+/**
+ * Resolve the model backend for this run through `detectBackend()`, so
+ * `--backend`, `--provider`, `--direct-url`, `--direct-key`, NINE_ROUTER_BACKEND,
+ * the persisted `backend` setting, and the env-var heuristics all apply.
+ * Precedence for direct mode: explicit `--direct-url`/`--direct-key` flags,
+ * then the `--provider` preset, then the env-var defaults.
+ */
+async function connectBackend(): Promise<{ baseURL: string; apiKey: string; wasStarted: boolean; error?: string; name: Backend["name"]; hasNativeRouter: boolean }> {
+  const preset = getProviderPreset(opts.provider);
+  if (opts.provider && !preset) {
+    throw new Error(`unknown --provider "${opts.provider}" (expected one of: ${listProviderPresetIds().join(", ")})`);
+  }
+  const urlFlag = hasOption("--direct-url");
+  const keyFlag = hasOption("--direct-key");
+  const presetKey = preset ? (preset.envKey ? process.env[preset.envKey] : "not-needed") : undefined;
+  const directBaseURL = urlFlag ? opts.directUrl : preset?.baseURL ?? opts.directUrl;
+  const directApiKey = keyFlag ? opts.directKey : preset ? presetKey : opts.directKey;
+  const { backend, warnings } = await detectBackend({
+    cliBackend: opts.backend ?? (preset ? "direct" : undefined),
+    routerBaseURL: opts.url,
+    routerApiKey: opts.key,
+    directBaseURL,
+    directApiKey,
+  });
+  const wasStarted = backend.name === "router" && /auto-started/.test(backend.describe());
+  return {
+    baseURL: backend.baseURL,
+    apiKey: backend.apiKey,
+    wasStarted,
+    error: warnings.length ? warnings.join("; ") : undefined,
+    name: backend.name,
+    hasNativeRouter: backend.hasNativeRouter,
+  };
+}
+
 if (isInit) {
   const { action, quiet } = classifyInitCommand(rawArgs);
   const log = (msg: string) => { if (!quiet) process.stderr.write(msg + "\n"); };
@@ -423,6 +458,7 @@ async function runTask(state: SessionState, t: string): Promise<void> {
     getWorkDir: () => state.workDir,
     getBaseURL: () => state.baseURL,
     getStartedByRouter: () => state.wasStarted,
+    getBackendName: () => state.backendName,
     useColor: state.useColor,
     onReportWritten: (path) => { state.lastReportPath = path; },
     getLedger: ledger ? () => ledger.view() : undefined,
@@ -532,6 +568,7 @@ async function runRepl(state: SessionState): Promise<void> {
     getWorkDir: () => state.workDir,
     getBaseURL: () => state.baseURL,
     getStartedByRouter: () => state.wasStarted,
+    getBackendName: () => state.backendName,
     useColor: state.useColor,
     onReportWritten: (path) => { state.lastReportPath = path; },
     getLedger: replLedger ? () => replLedger.view() : undefined,
@@ -1182,7 +1219,31 @@ async function runRepl(state: SessionState): Promise<void> {
   });
 }
 
+async function runDirectDoctor(state: SessionState): Promise<boolean> {
+  const line = (ok: boolean, label: string, msg: string) => {
+    const icon = ok ? (opts.color ? chalk.green("  ok") : "  ok") : (opts.color ? chalk.red("  fail") : "  fail");
+    process.stderr.write(`${icon} ${label.padEnd(16)} ${msg}\n`);
+  };
+  line(Boolean(state.apiKey), "api key", state.apiKey ? "set" : "missing (set --direct-key or the provider's env var)");
+  let ok = Boolean(state.apiKey);
+  try {
+    const res = await fetch(`${state.baseURL}/models`, {
+      headers: { Authorization: `Bearer ${state.apiKey}` },
+      signal: AbortSignal.timeout(5000),
+    });
+    const json = (await res.json().catch(() => ({}))) as { data?: unknown[] };
+    const count = Array.isArray(json.data) ? json.data.length : 0;
+    line(res.ok, "endpoint", res.ok ? `${state.baseURL} (${count} models)` : `${state.baseURL} returned HTTP ${res.status}`);
+    ok = ok && res.ok;
+  } catch (err) {
+    line(false, "endpoint", `${state.baseURL} unreachable (${err instanceof Error ? err.message : String(err)})`);
+    ok = false;
+  }
+  return ok;
+}
+
 async function runDoctor(state: SessionState): Promise<boolean> {
+  if (state.backendName === "direct") return runDirectDoctor(state);
   const native = state.baseURL.replace(/\/v1\/?$/, "");
 async function apiFetch(path: string): Promise<Response> {
       const token = await getCliToken();
@@ -1358,10 +1419,12 @@ async function main() {
   if (opts.setDefaultModel || opts.setDefaultProvider) {
     let defaultModel = typeof opts.setDefaultModel === "string" ? opts.setDefaultModel.trim() : userConfig.defaultModel;
     if (opts.setDefaultModel === true) {
-      const init = await ensureRouter(opts.url, opts.key);
+      const init = await connectBackend();
       state.baseURL = init.baseURL;
       state.apiKey = init.apiKey;
       state.wasStarted = init.wasStarted;
+      state.backendName = init.name;
+      state.hasNativeRouter = init.hasNativeRouter;
       if (init.error) {
         process.stderr.write(opts.color ? chalk.red(`  ✗ ${init.error}\n`) : `  ✗ ${init.error}\n`);
       }
@@ -1387,17 +1450,21 @@ async function main() {
   }
 
   if (wantsDoctor) {
-    const init = await ensureRouter(opts.url, opts.key);
+    const init = await connectBackend();
     state.baseURL = init.baseURL;
     state.apiKey = init.apiKey;
     state.wasStarted = init.wasStarted;
+    state.backendName = init.name;
+    state.hasNativeRouter = init.hasNativeRouter;
     const ok = await runDoctor(state);
     process.exit(ok ? 0 : 1);
   } else if (opts.repl) {
-    ensureRouter(opts.url, opts.key).then(async (init) => {
+    connectBackend().then(async (init) => {
       state.baseURL = init.baseURL;
       state.apiKey = init.apiKey;
       state.wasStarted = init.wasStarted;
+      state.backendName = init.name;
+      state.hasNativeRouter = init.hasNativeRouter;
       if (init.error) {
         process.stderr.write(opts.color ? chalk.red(`  ✗ ${init.error}\n`) : `  ✗ ${init.error}\n`);
       }
@@ -1412,10 +1479,12 @@ async function main() {
       process.exit(1);
     });
   } else if (task) {
-    ensureRouter(opts.url, opts.key).then((init) => {
+    connectBackend().then((init) => {
       state.baseURL = init.baseURL;
       state.apiKey = init.apiKey;
       state.wasStarted = init.wasStarted;
+      state.backendName = init.name;
+      state.hasNativeRouter = init.hasNativeRouter;
       if (init.error) {
         process.stderr.write(opts.color ? chalk.red(`  ✗ ${init.error}\n`) : `  ✗ ${init.error}\n`);
       }
@@ -1429,10 +1498,12 @@ async function main() {
       process.exit(1);
     });
   } else {
-    ensureRouter(opts.url, opts.key).then((init) => {
+    connectBackend().then((init) => {
       state.baseURL = init.baseURL;
       state.apiKey = init.apiKey;
       state.wasStarted = init.wasStarted;
+      state.backendName = init.name;
+      state.hasNativeRouter = init.hasNativeRouter;
       if (init.error) {
         process.stderr.write(opts.color ? chalk.red(`  ✗ ${init.error}\n`) : `  ✗ ${init.error}\n`);
       }

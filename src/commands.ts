@@ -172,6 +172,10 @@ function setCached<T>(value: T): RouterCacheEntry<T> {
 }
 
 async function fetchNativeJSON(state: SessionState, path: string): Promise<unknown> {
+  // Never send 9router credentials (CLI token, stored key) to a direct endpoint.
+  if (state.hasNativeRouter === false) {
+    throw new Error("requires 9router mode (current backend: direct)");
+  }
   const [token, storedKey] = await Promise.all([getCliToken(), readFirstApiKey()]);
   const effectiveKey = storedKey ?? state.apiKey;
   const headers: Record<string, string> = token
@@ -667,6 +671,15 @@ const COMMANDS: Record<string, CommandDef> = {
     usage: "/status",
     description: "9router health, version, and update info",
     handler: async (_args, state) => {
+      if (state.backendName === "direct") {
+        return [
+          "",
+          `  backend:      direct → ${state.baseURL}`,
+          `  active model: ${state.useColor ? chalk.cyan(state.model) : state.model}`,
+          `  working dir:  ${state.workDir}`,
+          "",
+        ].join("\n");
+      }
       const b = base(state);
       const [health, version] = await Promise.allSettled([
         fetchNativeJSON(state, "/api/health"),
@@ -1098,6 +1111,19 @@ const COMMANDS: Record<string, CommandDef> = {
     usage: "/doctor",
     description: "Diagnose 9router connectivity and configuration",
     handler: async (_args, state) => {
+      if (state.backendName === "direct") {
+        const models = toArray<{ id?: unknown }>(
+          ((await fetchJSON(`${state.baseURL}/models`, state.apiKey).catch(() => null)) as { data?: unknown })?.data,
+        );
+        const ok = models.length > 0;
+        return [
+          "",
+          `  backend   direct → ${state.baseURL}`,
+          `  api key   ${state.apiKey ? "set" : "missing"}`,
+          `  models    ${ok ? `${models.length} available` : "none returned (check the URL and key)"}`,
+          "",
+        ].join("\n");
+      }
       const b = base(state);
       const checks: Array<{ label: string; status: "ok" | "fail" | "warn"; msg: string }> = [];
       let allOk = true;

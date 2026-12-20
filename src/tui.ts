@@ -335,6 +335,8 @@ export interface TuiOptions {
   getWorkDir: () => string;
   getBaseURL?: () => string;
   getStartedByRouter?: () => boolean | undefined;
+  /** Backend kind for the run header; defaults to "router". */
+  getBackendName?: () => string | undefined;
   useColor: boolean;
   /** Called when a run report is written to disk. Receives the absolute path. */
   onReportWritten?: (path: string) => void;
@@ -1641,7 +1643,7 @@ export function createTuiRenderer(opts: TuiOptions): (event: AgentEvent) => void
       const body = (title + gap + right).slice(0, inner).padEnd(inner);
       const metaPlain = [
         iterStr,
-        `router ${crop(router, 28)}`,
+        `${opts.getBackendName?.() ?? "router"} ${crop(router, 28)}`,
         routerMode,
         `cwd ${crop(dir, 30)}`,
       ].join("  ·  ");

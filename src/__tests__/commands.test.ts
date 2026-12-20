@@ -162,6 +162,42 @@ describe("executeSlashCommand native API auth", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it.each(["/keys", "/providers", "/combos"])(
+    "does not send 9router credentials to a direct backend (%s)",
+    async (cmd) => {
+      const fetchMock = jest.spyOn(globalThis, "fetch").mockImplementation(async () => jsonResponse({}));
+      const s = { ...state("direct-key"), baseURL: "https://api.example.test/v1", backendName: "direct" as const, hasNativeRouter: false };
+
+      const output = await executeSlashCommand(cmd, s);
+
+      expect(output).toContain("requires 9router mode");
+      expect(fetchMock).not.toHaveBeenCalled();
+    },
+  );
+
+  it("/status reports the direct backend without calling 9router", async () => {
+    const fetchMock = jest.spyOn(globalThis, "fetch").mockImplementation(async () => jsonResponse({}));
+    const s = { ...state("direct-key"), baseURL: "https://api.example.test/v1", backendName: "direct" as const, hasNativeRouter: false };
+
+    const output = await executeSlashCommand("/status", s);
+
+    expect(output).toContain("direct → https://api.example.test/v1");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("/doctor checks the direct endpoint in direct mode", async () => {
+    const fetchMock = jest.spyOn(globalThis, "fetch").mockImplementation(async () =>
+      jsonResponse({ data: [{ id: "m1" }, { id: "m2" }] }),
+    );
+    const s = { ...state("direct-key"), baseURL: "https://api.example.test/v1", backendName: "direct" as const, hasNativeRouter: false };
+
+    const output = await executeSlashCommand("/doctor", s);
+
+    expect(output).toContain("direct → https://api.example.test/v1");
+    expect(output).toContain("2 available");
+    expect(fetchMock).toHaveBeenCalledWith("https://api.example.test/v1/models", expect.anything());
+  });
+
   it("uses 9router CLI-token auth for /combos", async () => {
     const fetchMock = jest.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
       const headers = (init as { headers?: Record<string, string> } | undefined)?.headers ?? {};
