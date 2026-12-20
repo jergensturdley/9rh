@@ -50,7 +50,7 @@ describe("relativeTime", () => {
 
 describe("maskKey", () => {
   it("keeps the sk- prefix and last six", () => {
-    expect(maskKey("sk-70260078b0fbb2bd-zlpgyd-b1ea1abd")).toBe("sk-…ea1abd");
+    expect(maskKey("sk-0000000000000000-demo00-b1ea1abd")).toBe("sk-…ea1abd");
   });
   it("masks keys without a prefix", () => {
     expect(maskKey("abcdefghijkl")).toBe("…ghijkl");

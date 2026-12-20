@@ -84,3 +84,6 @@ skills/writing-skills/examples/CLAUDE_MD_TESTING.md
 # Internal security docs: keep local, never publish (see SANDBOX_SECURITY_ROADMAP.md precedent)
 security-review.md
 docs/audit-fix-spec.md
+
+# npm pack output
+*.tgz

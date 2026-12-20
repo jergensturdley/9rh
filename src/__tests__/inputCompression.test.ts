@@ -4,7 +4,7 @@ describe("compressUserInput", () => {
   it("condenses traceback-style box drawing output instead of preserving the full wall", () => {
     const frame = `  ✓  ╭${"─".repeat(120)} Traceback (most recent call last) ${"─".repeat(120)}╮\n` +
       Array.from({ length: 18 }, (_, i) =>
-        `│ /Volumes/M.2 2TB/code/todo/todo_app.py:${200 + i} in function_${i} ${" ".repeat(120)}│\n` +
+        `│ /home/dev/code/todo/todo_app.py:${200 + i} in function_${i} ${" ".repeat(120)}│\n` +
         `│   ${String(200 + i).padStart(3)} │   │   self.mount(label) ${" ".repeat(150)}│\n` +
         `│ ╭${"─".repeat(80)} locals ${"─".repeat(80)}╮ ${" ".repeat(40)}│\n` +
         `│ │ self = TodoApp(title='TodoApp', classes={'-dark-mode'}, pseudo_classes={'focus', 'dark'}) │ ${" ".repeat(55)}│\n` +
