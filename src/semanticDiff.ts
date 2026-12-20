@@ -1,4 +1,13 @@
-import ts from "typescript";
+import type ts from "typescript";
+import { createRequire } from "module";
+
+// `typescript` is loaded on first use so importing the package (dist/main.js)
+// does not require it; only semantic review needs the compiler API.
+let tsModule: typeof ts | undefined;
+function loadTs(): typeof ts {
+  tsModule ??= createRequire(import.meta.url)("typescript") as typeof ts;
+  return tsModule;
+}
 
 export type BehaviorType = "control_flow" | "signature" | "side_effect" | "validation" | "data_access" | "security" | "formatting" | "module_scope";
 export type SemanticSeverity = "info" | "low" | "medium" | "high" | "critical";
@@ -69,6 +78,7 @@ function lineOf(source: ts.SourceFile, node: ts.Node): number {
 }
 
 function functionName(node: ts.Node): string | null {
+  const ts = loadTs();
   if (ts.isFunctionDeclaration(node) || ts.isMethodDeclaration(node) || ts.isFunctionExpression(node)) {
     return node.name?.getText() ?? null;
   }
@@ -81,6 +91,7 @@ function functionName(node: ts.Node): string | null {
 }
 
 function collectFunctions(path: string, code: string): Map<string, FunctionInfo> {
+  const ts = loadTs();
   const source = ts.createSourceFile(path, code, ts.ScriptTarget.Latest, true, path.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
   const functions = new Map<string, FunctionInfo>();
   const visit = (node: ts.Node) => {
