@@ -11,7 +11,7 @@ An Electron app that hosts 9rh agent sessions and a console for the local 9route
 | Replays | Cmd/Ctrl+3 | Plays a flight-recorder log from `~/.9rh/runs` into a read-only transcript at 1x to 10x |
 | Settings | Cmd/Ctrl+4 | CLI defaults (`~/.9rh/config.json`), app preferences (`~/.9rh/desktop.json`), a backend detection check, About |
 
-Cmd/Ctrl+K opens the command palette (sessions, session actions, router process control, page navigation). The user-facing walkthrough lives in the [Desktop app](../docs/full-documentation.md#desktop-app) section of the full documentation.
+Cmd/Ctrl+K opens the command palette (sessions, session actions, router process control, page navigation). The user-facing walkthrough lives in [docs/desktop.md](../docs/desktop.md).
 
 ## Prerequisites
 

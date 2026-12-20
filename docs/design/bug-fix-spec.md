@@ -273,7 +273,7 @@ boolean env-var check was always redundant.
 ## Verification log
 
 Run date: 2026-06-18, against `9rh` repo at
-`/Volumes/M.2 2TB/code/9rh`.
+a local checkout.
 
 ```
 $ NODE_OPTIONS='--experimental-vm-modules' \
